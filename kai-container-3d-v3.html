@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Container Loading Tool — Philip Tran</title>
+<!-- Self-contained (no CDN): open the file and it runs. Drag orbit, scroll zoom. -->
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#141210;font-family:"Courier New",ui-monospace,monospace;color:#e9e0d0}
+#app{display:flex;height:100%}
+#panel{width:308px;flex:0 0 308px;background:#171410;border-right:1px solid #3a332a;overflow-y:auto;padding:10px 12px 18px}
+#stage{position:relative;flex:1;min-width:0}
+#scene{position:absolute;inset:0;cursor:grab}#scene:active{cursor:grabbing}
+button{font-family:inherit;cursor:pointer}
+.big{width:100%;padding:13px 8px;font-weight:700;letter-spacing:1.2px;font-size:13px;border:1px solid #8a7a5c}
+#photoBtn{background:linear-gradient(#e6c893,#d9b878);color:#241a0c;box-shadow:inset 0 0 0 3px #171410,inset 0 0 0 4px #8a7a5c}
+#importBtn{background:#f3ead8;color:#1c160e;margin-top:8px}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
+#addBtn{background:#241f18;color:#e9e0d0;border:1px solid #4a4234;padding:10px;font-weight:700;letter-spacing:1px;font-size:12px}
+#plus{flex:0 0 34px;background:#1d4d33;color:#cfe8d8;border:1px solid #2e6b47;font-size:16px;font-weight:700}
+label{font-size:10px;letter-spacing:1.4px;color:#a99c86;text-transform:uppercase;display:block;margin:12px 0 4px}
+input,select{width:100%;background:#100e0b;color:#f0e7d6;border:1px solid #4a4234;padding:8px;font-family:inherit;font-size:13px}
+.two{display:flex;gap:8px}.two>div{flex:1}
+#startBtn{width:100%;margin-top:16px;background:#c93a26;color:#fff;border:none;padding:15px;font-size:16px;font-weight:700;letter-spacing:2px}
+#startBtn:hover{background:#dc4630}
+.small{background:#241f18;color:#e9e0d0;border:1px solid #4a4234;padding:11px 4px;font-weight:700;letter-spacing:.8px;font-size:11px}
+.small:hover{background:#322a20}
+.contBtns{display:flex;gap:8px;margin-top:8px}.contBtns button{flex:1;background:#241f18;color:#e9e0d0;border:1px solid #4a4234;padding:9px;font-weight:700}
+.contBtns button.on{background:#c96f4a;border-color:#c96f4a;color:#fff}
+.ctype{border:1px solid #3a332a;background:#1d1913;padding:8px;margin-top:8px}
+.ctype .ttl{display:flex;justify-content:space-between;font-size:11px;letter-spacing:1px;color:#d8c9a8;margin-bottom:6px}
+.ctype .grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px}
+.ctype input{padding:6px 4px;font-size:12px;text-align:center}
+.ctype .lab{font-size:9px;color:#8d7f68;text-align:center;margin-top:2px;letter-spacing:.5px}
+.del{background:none;border:none;color:#c97a5a;font-size:14px;padding:0}
+#alert{margin-top:14px;padding:12px 14px;background:#2b1a0e;border-left:4px solid #e07b2a;display:none}
+#alert.ok{background:#12261a;border-left-color:#3fae6a}
+#alert h2{margin:0 0 6px;font-size:19px;letter-spacing:2px;color:#f0a35e}
+#alert.ok h2{color:#6fd598}
+#alert p{margin:0;font-size:12.5px;line-height:1.55;color:#e6d9c4}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}
+th{color:#a99c86;text-align:left;font-weight:400;padding:5px 2px;border-bottom:1px solid #3a332a}
+td{padding:7px 2px;border-bottom:1px solid #2a251e;vertical-align:top}
+td.r,th.r{text-align:right}.warn{color:#f0a35e}
+#ideas{margin-top:14px;background:#20180f;border:1px solid #3a2f1e;padding:10px 12px;font-size:12px;line-height:1.6;display:none}
+#ideas b{display:block;margin-bottom:4px}
+.foot{margin-top:14px;font-size:11px;color:#8d7f68;line-height:1.6}
+#views{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:6px;z-index:3}
+#views button{background:rgba(28,24,19,.88);color:#e9e0d0;border:1px solid #4a4234;padding:9px 14px;font-weight:700;letter-spacing:1.5px;font-size:11px;min-width:104px}
+#views button.on{background:#c96f4a;color:#fff;border-color:#c96f4a}
+.label{position:absolute;transform:translate(-50%,-50%);color:#fff;font-weight:700;letter-spacing:2px;text-shadow:0 2px 8px rgba(0,0,0,.8);white-space:nowrap;pointer-events:none;font-size:clamp(13px,1.8vw,22px);z-index:2}
+.hint{position:absolute;left:14px;bottom:10px;color:rgba(255,255,255,.5);font-size:11px;z-index:2}
+.hintR{position:absolute;right:14px;bottom:10px;color:rgba(255,255,255,.45);font-size:11px;z-index:2}
+.chk{display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:1.2px;color:#a99c86;text-transform:uppercase;margin-top:26px}
+.chk input{width:auto}
+@media(max-width:760px){#panel{width:240px;flex-basis:240px}}
+</style></head><body>
+<div id="app">
+<div id="panel">
+  <button class="big" id="photoBtn">PHOTO ON CARTON · TAP TO CHANGE</button>
+  <div class="row"><button id="plus">+</button><button id="addBtn">+ ADD CARTON TYPE</button></div>
+  <div id="types"></div>
+  <button class="big" id="importBtn">IMPORT ALL PHOTOS</button>
+  <div class="two">
+    <div><label>Clearance / bulge (mm)</label><input id="clearance" type="number" value="0" min="0"></div>
+    <div><label>Default rotate</label><select id="rotate">
+      <option value="auto">Auto — all 6 ways</option><option value="flat">Flat — as entered</option>
+      <option value="side">On side</option><option value="upright">Upright — H up</option></select></div>
+  </div>
+  <div class="two">
+    <div><label>Layer slice</label><select id="slice"><option value="-1">All layers</option></select></div>
+    <div><label class="chk"><input type="checkbox" id="door" checked> Draw door opening</label></div>
+  </div>
+  <label>Container</label>
+  <div class="contBtns"><button data-k="20DC">20DC</button><button data-k="40DC" class="on">40DC</button><button data-k="40HC">40HC</button></div>
+  <button id="startBtn">START LOADING</button>
+  <div class="row"><button class="small" id="copyBtn">COPY FACTORY PLAN</button><button class="small" id="pngBtn">SAVE 3D PNG</button></div>
+  <div class="row"><button class="small" id="saveBtn">SAVE THIS JOB</button><button class="small" id="loadBtn">LOAD LAST JOB</button></div>
+  <div id="alert"><h2 id="alertT">HOLD</h2><p id="alertP"></p></div>
+  <table id="stats"></table>
+  <div id="ideas"><b>Ideas</b><span id="ideasP"></span></div>
+  <div class="foot" id="footNote"></div>
+  <input type="file" id="photoFile" accept="image/*" hidden>
+  <input type="file" id="importFile" accept="image/*" multiple hidden>
+</div>
+<div id="stage">
+  <canvas id="scene"></canvas>
+  <div class="label" id="labTop"></div>
+  <div id="views">
+    <button data-v="iso" class="on">ISOMETRIC</button><button data-v="door">DOOR</button>
+    <button data-v="top">TOP</button><button data-v="side">SIDE</button>
+    <button data-v="nose">NOSE</button><button data-v="under">UNDER</button>
+  </div>
+  <div class="hint">Drag orbit · scroll zoom · OD as given, bulge unverified</div>
+  <div class="hintR">Rec CBM = stuffing guide · theo CBM = empty internal</div>
+</div></div>
+<script>
+const cv=document.getElementById('scene'),ctx=cv.getContext('2d'),stage=document.getElementById('stage');
+const SPEC={'20DC':{name:"20'DC / 20'GP",L:5.898,W:2.352,H:2.393,rec:[26,28],theo:'33.2'},
+ '40DC':{name:"40'DC / 40'GP",L:11.998,W:2.350,H:2.392,rec:[56,58],theo:'67.5–67.7'},
+ '40HC':{name:"40'HC / 40'HQ",L:11.998,W:2.350,H:2.698,rec:[64,67],theo:'76.3'}};
+let cur='40DC',yaw=-0.92,pitch=0.34,zoom=1,W=0,H=0,DPR=1,plan=null;
+let types=[{name:'4-585-1601',l:108,w:39,h:39.5,qty:375,kg:'',photo:null}];
+const $=id=>document.getElementById(id);
+function renderTypes(){
+  $('types').innerHTML=types.map((t,i)=>`<div class="ctype"><div class="ttl"><span>CARTON ${i+1} · ${t.name}</span>${types.length>1?`<button class="del" data-del="${i}">✕</button>`:''}</div>
+  <div class="grid">
+   ${['l','w','h','qty'].map(f=>`<div><input type="number" step="any" min="0" value="${t[f]}" data-i="${i}" data-f="${f}"><div class="lab">${{l:'L cm',w:'W cm',h:'H cm',qty:'QTY'}[f]}</div></div>`).join('')}
+  </div><div class="grid" style="grid-template-columns:1fr 1fr;margin-top:6px">
+   <div><input type="number" step="any" min="0" value="${t.kg}" placeholder="—" data-i="${i}" data-f="kg"><div class="lab">KG / CTN</div></div>
+   <div><input type="text" value="${t.name}" data-i="${i}" data-f="name" style="text-align:left"><div class="lab">SKU / NAME</div></div>
+  </div></div>`).join('');
+  document.querySelectorAll('#types input').forEach(inp=>inp.oninput=()=>{
+    const t=types[+inp.dataset.i],f=inp.dataset.f;
+    t[f]=f==='name'?inp.value:(inp.value===''? '' : +inp.value);});
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{types.splice(+b.dataset.del,1);renderTypes();compute()});
+}
+function orientations(t,mode){
+  const d=[t.l,t.w,t.h].map(v=>v/100),names=['L','W','H'];
+  let perms=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+  if(mode==='flat')perms=[[0,1,2]];
+  if(mode==='upright')perms=perms.filter(p=>p[1]===2);
+  if(mode==='side')perms=perms.filter(p=>p[1]!==2);
+  return perms.map(p=>({dx:d[p[0]],dy:d[p[1]],dz:d[p[2]],
+    label:names[p[1]]+' up · '+names[p[0]]+' along'}));
+}
+function compute(){
+  const sp=SPEC[cur],bulge=(+$('clearance').value||0)/1000,mode=$('rotate').value;
+  let xCursor=0;const boxes=[],rows=[];let need=0,inside=0,cbm=0,payload=0,hasKg=false,leftover=0,maxStack=0;
+  types.forEach((t,ti)=>{
+    const qty=Math.max(0,Math.round(+t.qty||0));need+=qty;
+    if(!t.l||!t.w||!t.h||xCursor>=sp.L){rows.push({t,grid:'—',pcs:0,qty,gap:'no room'});return}
+    let best=null;
+    orientations(t,mode).forEach(o=>{
+      const ex=o.dx+bulge,ey=o.dy+bulge,ez=o.dz+bulge;
+      const nx=Math.floor((sp.L-xCursor)/ex),ny=Math.floor(sp.H/ey),nz=Math.floor(sp.W/ez);
+      const cap=nx*ny*nz;
+      if(cap>0&&(!best||Math.min(cap,qty)>Math.min(best.cap,qty)||(Math.min(cap,qty)===Math.min(best.cap,qty)&&cap>best.cap)))
+        best={...o,nx,ny,nz,cap};
+    });
+    if(!best){rows.push({t,grid:'—',pcs:0,qty,gap:'too big'});return}
+    const put=Math.min(best.cap,qty),hue=ti*47;
+    let n=0;
+    outer:for(let iy=0;iy<best.ny;iy++)for(let iz=0;iz<best.nz;iz++)for(let ix=0;ix<best.nx;ix++){
+      if(n>=put)break outer;
+      boxes.push({x:xCursor+ix*(best.dx+bulge),y:iy*(best.dy+bulge),z:iz*(best.dz+bulge),
+        dx:best.dx,dy:best.dy,dz:best.dz,layer:iy,ti,hue});n++;}
+    inside+=put;leftover+=best.cap-put;
+    cbm+=put*(t.l/100)*(t.w/100)*(t.h/100);
+    if(t.kg!==''&&+t.kg>0){payload+=put*+t.kg;hasKg=true}
+    maxStack=Math.max(maxStack,best.ny*(best.dy+bulge));
+    const gapW=Math.round((sp.W-best.nz*(best.dz+bulge))*1000);
+    rows.push({t,grid:`${best.nx} × ${best.nz} × ${best.ny}`,pcs:put,qty,cap:best.cap,
+      gap:gapW+' mm W',label:best.label,ny:best.ny});
+    xCursor+=best.nx*(best.dx+bulge);
+  });
+  const overflow=need-inside,theo=sp.L*sp.W*sp.H;
+  plan={boxes,rows,need,inside,overflow,cbm,payload,hasKg,leftover,maxStack,theo,sp};
+  // slice options
+  const maxLayer=boxes.reduce((a,b)=>Math.max(a,b.layer),0),sel=$('slice'),prev=sel.value;
+  sel.innerHTML='<option value="-1">All layers</option>'+Array.from({length:maxLayer+1},(_,i)=>`<option value="${i}">Layer ${i+1} only</option>`).join('');
+  sel.value=[...sel.options].some(o=>o.value===prev)?prev:'-1';
+  // alert
+  const al=$('alert');al.style.display='block';
+  if(overflow>0){al.className='';$('alertT').textContent='OVERFLOW';
+    $('alertP').textContent=`${overflow} carton(s) do not fit inside. Split the load, drop qty, or move up a container size.`;}
+  else if(cbm>sp.rec[1]){al.className='';$('alertT').textContent='HOLD';
+    $('alertP').textContent=`Geometry fits, but carton CBM ${cbm.toFixed(2)} is over recommended stuffing ${sp.rec[0]}–${sp.rec[1]} m³. Stuffing this full is a factory risk.`;}
+  else{al.className='ok';$('alertT').textContent='OK TO LOAD';
+    $('alertP').textContent=`All ${inside} cartons fit at ${cbm.toFixed(2)} CBM, inside the recommended stuffing guide ${sp.rec[0]}–${sp.rec[1]} m³.`;}
+  // stats table
+  const utilGeo=Math.round(cbm/theo*100),utilRec=Math.round(cbm/((sp.rec[0]+sp.rec[1])/2)*100);
+  $('stats').innerHTML=`<tr><th>Layer / bay</th><th>Grid</th><th>Pcs</th><th class="r">Gap</th></tr>`+
+   rows.map(r=>`<tr><td>${r.t.name}${r.label?' · '+r.label:''}</td><td>${r.grid}</td><td>${r.pcs}/${r.qty}</td><td class="r warn">${r.gap}</td></tr>`).join('')+
+   `<tr><td>Need</td><td colspan="3" class="r">${need}</td></tr>
+    <tr><td>This plan max</td><td colspan="3" class="r">${inside} inside · overflow ${overflow}</td></tr>
+    <tr><td>Overflow (outside door)</td><td colspan="3" class="r">${overflow}</td></tr>
+    <tr><td>Carton CBM</td><td colspan="3" class="r">${cbm.toFixed(2)} m³</td></tr>
+    <tr><td>Theoretical / recommended</td><td colspan="3" class="r">Theoretical ${sp.theo} · recommended ${sp.rec[0]}–${sp.rec[1]}</td></tr>
+    <tr><td>Stack / leftover H</td><td colspan="3" class="r">${maxStack.toFixed(3)} m / ${Math.round((sp.H-maxStack)*1000)} mm</td></tr>
+    <tr><td>Payload kg</td><td colspan="3" class="r">${hasKg?Math.round(payload).toLocaleString()+' kg':'enter kg/ctn'}</td></tr>
+    <tr><td>Leftover slots</td><td colspan="3" class="r">${leftover}</td></tr>
+    <tr><td>Util % (geo / rec)</td><td colspan="3" class="r">${utilGeo}% geo · ${utilRec}% rec</td></tr>`;
+  const id=$('ideas');
+  if(leftover>0&&overflow===0){id.style.display='block';
+    $('ideasP').textContent=`• Leftover slots on this box: ${leftover} cartons of the same size. Fill with another SKU or drop qty.`;}
+  else id.style.display='none';
+  $('footNote').textContent=overflow>0?`${overflow} cartons stay outside the door in this plan.`:
+    cbm>sp.rec[1]?`Geometry fits, but carton CBM ${cbm.toFixed(2)} is over recommended stuffing ${sp.rec[0]}–${sp.rec[1]} m³. Stuffing this full is a factory risk.`:'';
+  draw();
+}
+// ---------- 3D ----------
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=stage.clientWidth;H=stage.clientHeight;
+  cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';draw()}
+addEventListener('resize',resize);
+function proj(p){
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  let x=p[0]*cy-p[2]*sy,z=p[0]*sy+p[2]*cy,y=p[1];
+  let y2=y*cp-z*sp,z2=y*sp+z*cp;
+  const s=Math.min(W/1.35,H)/8.6*zoom,f=30/(30+z2);
+  return [W*0.52+x*s*f,H*0.66-y2*s*f,z2,s*f];
+}
+function poly(pts,fill,stroke,lw){ctx.beginPath();pts.forEach((p,i)=>{const q=proj(p);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});
+  ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.stroke()}}
+function line(a,b,stroke,lw){const p=proj(a),q=proj(b);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);
+  ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.stroke()}
+function shade(hue,l,a){return `hsla(${28+hue},48%,${l}%,${a})`}
+function drawBox(b,cx,cz){
+  const x0=cx+b.x,x1=x0+b.dx,y0=b.y,y1=y0+b.dy,z0=cz+b.z,z1=z0+b.dz;
+  const faces=[
+    {p:[[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]],f:shade(b.hue,62,.92)},          // top
+    {p:[[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],f:shade(b.hue,44,.94),photo:true}, // near side
+    {p:[[x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0]],f:shade(b.hue,36,.94)},          // door end
+    {p:[[x0,y0,z0],[x0,y1,z0],[x0,y1,z1],[x0,y0,z1]],f:shade(b.hue,30,.9)}];           // nose end
+  faces.sort((a,c)=>a.p.reduce((s,p)=>s+proj(p)[2],0)-c.p.reduce((s,p)=>s+proj(p)[2],0));
+  faces.forEach(fc=>{
+    poly(fc.p,fc.f,'rgba(70,42,20,.55)',.7);
+    if(fc.photo&&types[b.ti]&&types[b.ti].photo){
+      const q=fc.p.map(proj),img=types[b.ti].photo;
+      ctx.save();ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.clip();
+      const xs=q.map(p=>p[0]),ys=q.map(p=>p[1]);
+      ctx.globalAlpha=.9;ctx.drawImage(img,Math.min(...xs),Math.min(...ys),Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
+      ctx.restore();ctx.globalAlpha=1;}
+  });
+}
+function draw(){
+  if(!W||!plan)return;ctx.setTransform(DPR,0,0,DPR,0,0);
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#0f0d0b');bg.addColorStop(.34,'#1e1a16');bg.addColorStop(.35,'#57504a');bg.addColorStop(1,'#6d655c');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  const sp=SPEC[cur],L=sp.L,Wd=sp.W,Ht=sp.H,cx=-L/2,cz=-Wd/2;
+  for(let i=-16;i<=16;i++){line([i,0,-10],[i,0,10],'rgba(0,0,0,.18)',1);line([-16,0,i*.65],[16,0,i*.65],'rgba(255,255,255,.06)',1)}
+  poly([[cx,0.01,cz],[cx+L+1.8,0.01,cz+1.2],[cx+L+1.8,0.01,cz+Wd+1.2],[cx,0.01,cz+Wd]],'rgba(0,0,0,.3)');
+  const x0=cx,x1=cx+L,z0=cz,z1=cz+Wd;
+  poly([[x0,0,z0],[x0,Ht,z0],[x0,Ht,z1],[x0,0,z1]],'rgba(122,52,36,.35)','rgba(255,220,200,.5)');
+  poly([[x0,0,z0],[x1,0,z0],[x1,Ht,z0],[x0,Ht,z0]],'rgba(105,44,30,.32)','rgba(255,220,200,.35)');
+  poly([[x0,0,z0],[x1,0,z0],[x1,0,z1],[x0,0,z1]],'rgba(88,40,28,.5)','rgba(255,220,200,.3)');
+  const slice=+$('slice').value;
+  const vis=plan.boxes.filter(b=>slice<0||b.layer===slice)
+    .map(b=>[proj([cx+b.x+b.dx/2,b.y+b.dy/2,cz+b.z+b.dz/2])[2],b])
+    .sort((a,c)=>a[0]-c[0]);
+  vis.forEach(([,b])=>drawBox(b,cx,cz));
+  poly([[x0,Ht,z0],[x1,Ht,z0],[x1,Ht,z1],[x0,Ht,z1]],'rgba(150,80,55,.14)','rgba(255,225,205,.55)');
+  poly([[x0,0,z1],[x1,0,z1],[x1,Ht,z1],[x0,Ht,z1]],'rgba(160,85,55,.16)','rgba(255,225,205,.5)');
+  if($('door').checked){
+    poly([[x1,0,z0],[x1,Ht,z0],[x1,Ht,z1],[x1,0,z1]],'rgba(190,215,205,.10)','rgba(230,255,240,.85)',2);
+    line([x1,0.03,z0],[x1,0.03,z1],'rgba(150,255,205,.9)',4);
+    line([x1,Ht,z0],[x1,Ht,z1],'rgba(230,255,240,.7)',2);
+  }
+  const lt=proj([0,Ht+0.55,0]),e1=$('labTop');
+  e1.textContent=sp.name+'   INTERNAL   '+sp.L.toFixed(3)+' × '+sp.W.toFixed(3)+' × '+sp.H.toFixed(3)+' m';
+  e1.style.left=lt[0]+'px';e1.style.top=lt[1]+'px';
+}
+// ---------- interaction ----------
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.006;
+  pitch=Math.max(-1.2,Math.min(1.35,pitch+(e.clientY-drag[1])*.005));drag=[e.clientX,e.clientY];draw()});
+cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.5,Math.min(2.4,zoom*(e.deltaY<0?1.08:.93)));draw()},{passive:false});
+const VIEWS={iso:[-0.92,0.34],door:[1.57,0.12],top:[-0.92,1.3],side:[0,0.1],nose:[-1.57,0.12],under:[-0.92,-0.55]};
+document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#views button').forEach(x=>x.classList.toggle('on',x===b));
+  [yaw,pitch]=VIEWS[b.dataset.v];draw()});
+document.querySelectorAll('.contBtns button').forEach(b=>b.onclick=()=>{
+  cur=b.dataset.k;document.querySelectorAll('.contBtns button').forEach(x=>x.classList.toggle('on',x===b));compute()});
+$('startBtn').onclick=compute;
+['clearance','rotate','slice','door'].forEach(id=>$(id).onchange=compute);
+$('addBtn').onclick=$('plus').onclick=()=>{
+  types.push({name:'SKU-'+(types.length+1),l:60,w:40,h:40,qty:100,kg:'',photo:null});renderTypes();compute()};
+function loadPhoto(file,ti){const img=new Image();img.onload=()=>{types[ti].photo=img;draw()};
+  img.src=URL.createObjectURL(file)}
+$('photoBtn').onclick=()=>$('photoFile').click();
+$('photoFile').onchange=e=>{if(e.target.files[0])loadPhoto(e.target.files[0],0)};
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=e=>{[...e.target.files].forEach((f,i)=>{if(types[i])loadPhoto(f,i)})};
+$('copyBtn').onclick=async()=>{
+  const sp=SPEC[cur],txt=`FACTORY LOADING PLAN — ${sp.name} internal ${sp.L}×${sp.W}×${sp.H} m\n`+
+   plan.rows.map(r=>`${r.t.name}: carton ${r.t.l}×${r.t.w}×${r.t.h} cm, grid ${r.grid}, load ${r.pcs}/${r.qty} pcs, gap ${r.gap}`).join('\n')+
+   `\nTotal inside ${plan.inside}/${plan.need}, overflow ${plan.overflow}, carton CBM ${plan.cbm.toFixed(2)} m³ (recommended ${sp.rec[0]}–${sp.rec[1]}), leftover slots ${plan.leftover}`+
+   (plan.hasKg?`, payload ${Math.round(plan.payload)} kg`:'');
+  try{await navigator.clipboard.writeText(txt);$('copyBtn').textContent='COPIED ✓';
+    setTimeout(()=>$('copyBtn').textContent='COPY FACTORY PLAN',1600)}catch(e){prompt('Copy factory plan:',txt)}};
+$('pngBtn').onclick=()=>{draw();const a=document.createElement('a');
+  a.download='container-load-3d.png';a.href=cv.toDataURL('image/png');a.click()};
+$('saveBtn').onclick=()=>{localStorage.setItem('kai-load-job',JSON.stringify({cur,types:types.map(({photo,...t})=>t),
+  clearance:$('clearance').value,rotate:$('rotate').value}));
+  $('saveBtn').textContent='SAVED ✓';setTimeout(()=>$('saveBtn').textContent='SAVE THIS JOB',1600)};
+$('loadBtn').onclick=()=>{const s=localStorage.getItem('kai-load-job');if(!s)return;
+  const j=JSON.parse(s);cur=j.cur;types=j.types.map(t=>({...t,photo:null}));
+  $('clearance').value=j.clearance;$('rotate').value=j.rotate;
+  document.querySelectorAll('.contBtns button').forEach(x=>x.classList.toggle('on',x.dataset.k===cur));
+  renderTypes();compute()};
+renderTypes();resize();compute();
+</script></body></html>
