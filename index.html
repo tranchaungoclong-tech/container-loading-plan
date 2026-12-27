@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Container Loading Tool — Philip Tran</title>
+<title>Container Loading Tool v4 — Philip Tran</title>
 <!-- Self-contained (no CDN): open the file and it runs. Drag orbit, scroll zoom. -->
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#141210;font-family:"Courier New",ui-monospace,monospace;color:#e9e0d0}
@@ -50,6 +50,10 @@ td.r,th.r{text-align:right}.warn{color:#f0a35e}
 .hintR{position:absolute;right:14px;bottom:10px;color:rgba(255,255,255,.45);font-size:11px;z-index:2}
 .chk{display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:1.2px;color:#a99c86;text-transform:uppercase;margin-top:26px}
 .chk input{width:auto}
+#compare{margin-top:14px;background:#1d1913;border:1px solid #3a332a;padding:10px 12px;font-size:12px;line-height:1.6}
+#compare b{display:block;margin-bottom:4px;letter-spacing:1px}
+#compare .rec{color:#6fd598;font-weight:700}
+#compare .bad{color:#f0a35e}
 @media(max-width:760px){#panel{width:240px;flex-basis:240px}}
 </style></head><body>
 <div id="app">
@@ -68,12 +72,24 @@ td.r,th.r{text-align:right}.warn{color:#f0a35e}
     <div><label>Layer slice</label><select id="slice"><option value="-1">All layers</option></select></div>
     <div><label class="chk"><input type="checkbox" id="door" checked> Draw door opening</label></div>
   </div>
+  <label>Sales preset (1 tap demo)</label>
+  <select id="preset">
+    <option value="">— custom / manual —</option>
+    <option value="ceramic">Ceramic vases · 45×35×35 cm ×600</option>
+    <option value="candle">Candle jars · 40×30×25 cm ×800</option>
+    <option value="chair">Rattan chairs boxed · 90×65×55 cm ×180</option>
+    <option value="pet">Pet beds · 70×55×35 cm ×300</option>
+  </select>
+  <label>Payload limit kg (per your line/booking — optional)</label>
+  <input id="payloadLimit" type="number" min="0" placeholder="e.g. check booking limit">
   <label>Container</label>
   <div class="contBtns"><button data-k="20DC">20DC</button><button data-k="40DC" class="on">40DC</button><button data-k="40HC">40HC</button></div>
   <button id="startBtn">START LOADING</button>
   <div class="row"><button class="small" id="copyBtn">COPY FACTORY PLAN</button><button class="small" id="pngBtn">SAVE 3D PNG</button></div>
   <div class="row"><button class="small" id="saveBtn">SAVE THIS JOB</button><button class="small" id="loadBtn">LOAD LAST JOB</button></div>
+  <div class="row"><button class="small" id="csvBtn">EXPORT PLAN CSV</button></div>
   <div id="alert"><h2 id="alertT">HOLD</h2><p id="alertP"></p></div>
+  <div id="compare"></div>
   <table id="stats"></table>
   <div id="ideas"><b>Ideas</b><span id="ideasP"></span></div>
   <div class="foot" id="footNote"></div>
@@ -120,6 +136,36 @@ function orientations(t,mode){
   if(mode==='side')perms=perms.filter(p=>p[1]!==2);
   return perms.map(p=>({dx:d[p[0]],dy:d[p[1]],dz:d[p[2]],
     label:names[p[1]]+' up · '+names[p[0]]+' along'}));
+}
+function simContainer(key){
+  const sp=SPEC[key],bulge=(+$('clearance').value||0)/1000,mode=$('rotate').value;
+  let xCursor=0,inside=0,need=0,cbmAll=0;
+  types.forEach(t=>{
+    const qty=Math.max(0,Math.round(+t.qty||0));need+=qty;
+    if(t.l&&t.w&&t.h)cbmAll+=qty*(t.l/100)*(t.w/100)*(t.h/100);
+    if(!t.l||!t.w||!t.h||xCursor>=sp.L)return;
+    let best=null;
+    orientations(t,mode).forEach(o=>{
+      const nx=Math.floor((sp.L-xCursor)/(o.dx+bulge)),ny=Math.floor(sp.H/(o.dy+bulge)),nz=Math.floor(sp.W/(o.dz+bulge));
+      const cap=nx*ny*nz;
+      if(cap>0&&(!best||Math.min(cap,qty)>Math.min(best.cap,qty)||(Math.min(cap,qty)===Math.min(best.cap,qty)&&cap>best.cap)))
+        best={...o,nx,cap};
+    });
+    if(!best)return;
+    inside+=Math.min(best.cap,qty);xCursor+=best.nx*(best.dx+bulge);
+  });
+  return {key,inside,need,overflow:need-inside,cbm:cbmAll,rec:sp.rec};
+}
+function renderCompare(){
+  const rows=['20DC','40DC','40HC'].map(simContainer);
+  const fit=rows.find(r=>r.overflow===0&&r.cbm<=r.rec[1]);
+  const geo=rows.find(r=>r.overflow===0);
+  const pick=fit||geo||null;
+  $('compare').innerHTML='<b>WHICH CONTAINER? (same cartons)</b>'+rows.map(r=>{
+    const tag=pick&&r.key===pick.key?' <span class="rec">← RECOMMENDED'+(fit?'':' (geometry only, over stuffing guide)')+'</span>':'';
+    const cls=r.overflow>0?'bad':'';
+    return `<div class="${cls}">${r.key}: ${r.inside}/${r.need} inside · overflow ${r.overflow} · ${r.cbm.toFixed(2)} CBM (guide ${r.rec[0]}–${r.rec[1]})${tag}</div>`;
+  }).join('')+(pick?'':'<div class="bad">No single container fits — split load or reduce qty.</div>');
 }
 function compute(){
   const sp=SPEC[cur],bulge=(+$('clearance').value||0)/1000,mode=$('rotate').value;
@@ -184,6 +230,10 @@ function compute(){
   else id.style.display='none';
   $('footNote').textContent=overflow>0?`${overflow} cartons stay outside the door in this plan.`:
     cbm>sp.rec[1]?`Geometry fits, but carton CBM ${cbm.toFixed(2)} is over recommended stuffing ${sp.rec[0]}–${sp.rec[1]} m³. Stuffing this full is a factory risk.`:'';
+  const lim=+$('payloadLimit').value||0;
+  if(lim>0&&hasKg&&payload>lim){al.className='';$('alertT').textContent='OVER PAYLOAD LIMIT';
+    $('alertP').textContent=`Payload ${Math.round(payload).toLocaleString()} kg exceeds your entered limit ${lim.toLocaleString()} kg. Split the load or confirm the limit with your line.`;}
+  renderCompare();
   draw();
 }
 // ---------- 3D ----------
@@ -288,5 +338,27 @@ $('loadBtn').onclick=()=>{const s=localStorage.getItem('kai-load-job');if(!s)ret
   $('clearance').value=j.clearance;$('rotate').value=j.rotate;
   document.querySelectorAll('.contBtns button').forEach(x=>x.classList.toggle('on',x.dataset.k===cur));
   renderTypes();compute()};
+const PRESETS={
+ ceramic:{cont:'40DC',types:[{name:'CERAMIC-VASE',l:45,w:35,h:35,qty:600,kg:12,photo:null}]},
+ candle:{cont:'20DC',types:[{name:'CANDLE-JAR',l:40,w:30,h:25,qty:800,kg:9,photo:null}]},
+ chair:{cont:'40HC',types:[{name:'RATTAN-CHAIR-BOX',l:90,w:65,h:55,qty:180,kg:14,photo:null}]},
+ pet:{cont:'40DC',types:[{name:'PET-BED',l:70,w:55,h:35,qty:300,kg:6,photo:null}]}
+};
+$('preset').onchange=()=>{const pr=PRESETS[$('preset').value];if(!pr)return;
+  types=pr.types.map(t=>({...t}));cur=pr.cont;
+  document.querySelectorAll('.contBtns button').forEach(x=>x.classList.toggle('on',x.dataset.k===cur));
+  renderTypes();compute()};
+$('payloadLimit').onchange=compute;
+$('csvBtn').onclick=()=>{
+  const sp=SPEC[cur],q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const lines=[['container','sku','carton_cm','grid_LxWxH_layers','loaded','qty','gap','orientation'].join(',')];
+  plan.rows.forEach(r=>lines.push([cur,r.t.name,`${r.t.l}x${r.t.w}x${r.t.h}`,r.grid,r.pcs,r.qty,r.gap,r.label||''].map(q).join(',')));
+  lines.push(['TOTAL','','', '',plan.inside,plan.need,'overflow '+plan.overflow,plan.cbm.toFixed(2)+' CBM'].map(q).join(','));
+  ['20DC','40DC','40HC'].map(simContainer).forEach(r=>
+    lines.push(['COMPARE '+r.key,'','','',r.inside,r.need,'overflow '+r.overflow,r.cbm.toFixed(2)+' CBM guide '+r.rec[0]+'-'+r.rec[1]].map(q).join(',')));
+  const a=document.createElement('a');
+  a.download='container-loading-plan-'+cur+'.csv';
+  a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 renderTypes();resize();compute();
 </script></body></html>
